@@ -322,3 +322,16 @@ flowchart TB
 | | `PV` / `PVC` / `StorageClass` | Persistent storage independent of Pod lifetime |
 | **Organization & Access** | `Namespace` | Virtual isolation inside a cluster |
 | | `ServiceAccount` & `RBAC` | Workload identity and API permission control |
+
+---
+
+## Detailed Object Guides (Diagrams, YAML Configs & Operations)
+
+- [Pod](objects/pod.md) — Anatomy, lifecycle phases, init/sidecar containers, probes, YAML, and debugging commands
+- [Deployment & ReplicaSet](objects/deployment_replicaset.md) — Rolling updates, `Recreate`, scaling, rollouts, and rollbacks
+- [StatefulSet & DaemonSet](objects/statefulset_daemonset.md) — Stable identities, headless services, `volumeClaimTemplates`, and per-node agents
+- [Job & CronJob](objects/job_cronjob.md) — Batch runs, parallelism, retries, cron schedules, and manual triggers
+- [Service & Ingress](objects/service_ingress.md) — `ClusterIP`, `NodePort`, `LoadBalancer`, Headless Services, and Layer-7 Ingress routing
+- [ConfigMap & Secret](objects/configmap_secret.md) — Environment injection, volume mounts, Secret types, and decoding
+- [Volumes, PV, PVC & StorageClass](objects/volumes_storage.md) — Ephemeral vs. persistent storage, access modes, reclaim policies, and dynamic provisioning
+- [Namespace, ServiceAccount & RBAC](objects/namespace_rbac.md) — Isolation, quotas, Roles/ClusterRoles, bindings, and `kubectl auth can-i`
