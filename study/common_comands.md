@@ -51,7 +51,7 @@ kubectl get pods                    # Pods in current namespace
 kubectl get deployments             # Deployments in current namespace
 kubectl get services                # Services (shows private CLUSTER-IP and EXTERNAL-IP)
 kubectl get pods -A                 # Pods across ALL namespaces
-kubectl get pods -o wide            # Includes Node name and Pod IP
+kubectl get pods -o wide            # Includes Node name and Pod IP, output in plain text format
 kubectl get pods -w                 # Watch live status changes
 kubectl get deploy,rs,svc,ing       # Multiple resource types at once
 kubectl get all -n <namespace>      # Common workloads/services in a namespace

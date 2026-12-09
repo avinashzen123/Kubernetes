@@ -6,11 +6,82 @@ These objects organize a cluster into logical boundaries, enforce resource limit
 
 ## 1. Namespace (Logical Isolation)
 
-A **Namespace** partitions a single Kubernetes cluster into virtual sub-clusters (e.g., `dev`, `staging`, `prod`, `monitoring`).
+A **Namespace** partitions a single Kubernetes cluster into virtual sub-clusters—like separate rooms or "houses" inside one shared building.
 
-- **Built-in Namespaces:** `default`, `kube-system` (Control Plane & cluster add-ons), `kube-public`, `kube-node-lease`.
-- **Cross-Namespace DNS:** A Service `api` in namespace `prod` is reachable from other namespaces via `api.prod.svc.cluster.local`.
-- **Cluster-Scoped Objects (not inside a Namespace):** `Node`, `PersistentVolume`, `Namespace`, `StorageClass`, `ClusterRole`, `ClusterRoleBinding`.
+### A. Namespace Isolation & Resource Limits
+
+```mermaid
+flowchart TB
+    subgraph Cluster["Kubernetes Cluster (Shared Physical / Virtual Nodes)"]
+        direction TB
+
+        subgraph BuiltIn["Built-in Namespaces"]
+            direction LR
+            KS["kube-system (Control Plane, CoreDNS, CNI)"]
+            DEF["default (Used when -n is omitted)"]
+            KP["kube-public (Cluster-wide public info)"]
+            KNL["kube-node-lease (Node heartbeats)"]
+        end
+
+        subgraph Custom["Custom Team / Env Namespaces"]
+            direction LR
+            DEV["dev (ResourceQuota: e.g., 4 CPU, 8Gi RAM)"]
+            PROD["prod (ResourceQuota: e.g., 16 CPU, 32Gi RAM)"]
+        end
+
+        Nodes["Shared Worker Nodes (Node 1, Node 2, Node 3, ...)"]
+
+        KS --- Nodes
+        DEF --- Nodes
+        KP --- Nodes
+        KNL --- Nodes
+        DEV --- Nodes
+        PROD --- Nodes
+    end
+```
+
+- **Name & Scope Isolation:** Two different Namespaces (`default` and `dev`) can both have objects with the **exact same name** (e.g., `web-pod` and `db-service`) without colliding.
+- **Shared Hardware, Capped Budgets:** Namespaces are *logical* boundaries, not separate VMs—Pods from `default`, `dev`, and `prod` run across the **same Worker Nodes**. Use **`ResourceQuota`** (total CPU/RAM/storage/Pod count for a Namespace) and **`LimitRange`** (per-Pod/per-container defaults and bounds) so `dev` cannot starve `prod`.
+- **Network Caveat:** Namespaces do **not** block cross-namespace network traffic by default. Use a [`NetworkPolicy`](service_ingress.md#3-networkpolicy-pod-to-pod-firewall) if you want network isolation between `dev` and `prod`.
+- **Cluster-Scoped Objects (not inside any Namespace):** `Node`, `PersistentVolume`, `Namespace`, `StorageClass`, `ClusterRole`, `ClusterRoleBinding`.
+
+---
+
+### B. Service DNS Across Namespaces
+
+```mermaid
+flowchart TB
+    subgraph NSOrders["Namespace: orders"]
+        direction TB
+        OrdersPod["orders-pod"]
+        OrdersDB["db-service"]
+
+        OrdersPod -->|"connect db-service (same namespace)"| OrdersDB
+    end
+
+    subgraph NSSecurity["Namespace: security"]
+        direction TB
+        AuthSvc["auth-svc"]
+        AuthPod["auth-pod"]
+    end
+
+    OrdersPod -->|"connect auth-svc.security.svc.cluster.local"| AuthSvc
+```
+
+- **Same Namespace:** Calling `db-service` resolves automatically to the Service inside `orders`.
+- **Different Namespace (Shared Platform / Team Services):** Calling `auth-svc.security.svc.cluster.local` (or `auth-svc.security`) routes across to `auth-svc` in the `security` Namespace (common for shared auth, monitoring, or messaging services).
+- **Environment Isolation:** Keep separate environments like `prod` and `dev` blocked from talking to each other by adding a [`NetworkPolicy`](service_ingress.md#3-networkpolicy-pod-to-pod-firewall) (or separate clusters).
+
+#### Kubernetes Service DNS Anatomy (`<service>.<namespace>.svc.cluster.local`)
+
+Example: `auth-svc.security.svc.cluster.local`
+
+| DNS Segment | Meaning |
+| :--- | :--- |
+| **`auth-svc`** | Name of the Kubernetes `Service` object |
+| **`security`** | `Namespace` where that Service lives |
+| **`svc`** | Resource type (`svc` = Service; Pods use `pod` when enabled) |
+| **`cluster.local`** | Default internal cluster domain (configured in CoreDNS / kubelet) |
 
 ---
 
