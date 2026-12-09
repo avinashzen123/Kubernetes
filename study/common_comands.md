@@ -107,6 +107,24 @@ kubectl create configmap app-cfg --from-literal=ENV=prod --dry-run=client -o yam
 kubectl create secret generic db-sec --from-literal=PASS=s3cr3t --dry-run=client -o yaml > secret.yaml
 ```
 
+### `kubectl apply` vs. `kubectl create`
+
+| Feature | `kubectl apply -f file.yaml` | `kubectl create` (`-f file.yaml` or flags) |
+| :--- | :--- | :--- |
+| **Approach** | **Declarative** (desired state) | **Imperative** (one-time creation) |
+| **If resource exists** | **Updates** only the changed fields | **Fails** with `AlreadyExists` error |
+| **Idempotent (safe to re-run)** | **Yes** | **No** |
+| **Tracks removed YAML fields** | **Yes** (`last-applied-configuration`) | **No** |
+| **CLI flags without YAML** | No (needs `-f` / `-k`) | **Yes** (e.g., `kubectl create deployment ...`) |
+| **Best used for** | Projects, GitOps, CI/CD updates | Quick tests, generating starter YAML |
+
+```sh
+# Make `create` idempotent in scripts by piping into `apply`
+kubectl create configmap app-cfg --from-literal=ENV=prod --dry-run=client -o yaml | kubectl apply -f -
+```
+
+> **Tip:** Avoid mixing `kubectl create -f` and `kubectl apply -f` on the same resource—objects created with `create -f` lack the `last-applied-configuration` annotation that `apply` uses for future diffs.
+
 ---
 
 ## 4. Debugging, Logs, Exec & Port-Forwarding (Daily Essentials)

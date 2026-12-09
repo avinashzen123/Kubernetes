@@ -28,6 +28,24 @@ flowchart TB
 - **ReplicaSet:** Ensures `N` Pods matching `selector` are always running. Rarely edited directly.
 - **Deployment:** Manages ReplicaSet versions—allowing zero-downtime **rolling updates**, **scaling**, **pausing**, and **instant rollbacks**.
 
+> **Do you need to create a `ReplicaSet` separately when using a `Deployment`?**
+> **No.** When you create a `Deployment` with `replicas: 3`, the Deployment Controller automatically creates and owns a `ReplicaSet` (`<deploy-name>-<hash>`), which in turn creates the 3 `Pods`. Updating the `Deployment` (e.g., changing the image) automatically creates a new `ReplicaSet` and scales down the old one.
+> - Verify all three layers with: `kubectl get deploy,rs,pods`
+> - Always scale or edit the **Deployment** (never manually edit a Deployment-owned `ReplicaSet`, or the Deployment Controller will overwrite it).
+
+---
+
+## `ReplicationController` vs. `ReplicaSet` vs. `Deployment`
+
+`ReplicationController` was the original Kubernetes replication resource (`v1`). `ReplicaSet` (`apps/v1`) replaced it with support for set-based selectors (`matchExpressions`), and `Deployment` wraps `ReplicaSet` to add rolling updates and rollbacks.
+
+| Feature | `ReplicationController` *(Legacy)* | `ReplicaSet` | `Deployment` *(Recommended)* |
+| :--- | :--- | :--- | :--- |
+| **`apiVersion`** | `v1` | `apps/v1` | `apps/v1` |
+| **Selectors** | Equality only (`key: value`) | `matchLabels` + `matchExpressions` | `matchLabels` + `matchExpressions` |
+| **Rolling updates / rollbacks** | No built-in controller support | No | **Yes (built-in)** |
+| **When to use** | Legacy clusters only | Rarely directly (managed by Deployment) | Standard choice for stateless apps |
+
 ---
 
 ## Update Strategies
@@ -103,6 +121,62 @@ spec:
 | `spec.revisionHistoryLimit` | Number of old ReplicaSets kept for `kubectl rollout undo` (default: `10`) |
 | `spec.minReadySeconds` | Seconds a new Pod must stay Ready before continuing the rollout |
 
+### Standalone `ReplicaSet` Example (YAML)
+*(Usually managed by a `Deployment`, shown standalone here to illustrate `matchLabels` and `matchExpressions`.)*
+
+```yaml
+apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: web-rs
+  labels:
+    app: web
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+    matchExpressions:
+      - key: tier
+        operator: In
+        values: ["frontend"]
+  template:
+    metadata:
+      labels:
+        app: web
+        tier: frontend
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.25
+          ports:
+            - containerPort: 80
+```
+
+### Legacy `ReplicationController` Example (YAML)
+*(Deprecated in favor of `ReplicaSet` / `Deployment`; only supports simple equality selectors.)*
+
+```yaml
+apiVersion: v1
+kind: ReplicationController
+metadata:
+  name: web-rc
+spec:
+  replicas: 3
+  selector:
+    app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.25
+          ports:
+            - containerPort: 80
+```
+
 ---
 
 ## Operations & Commands
@@ -118,14 +192,17 @@ kubectl create deployment web-app --image=nginx:1.25 --replicas=3 --dry-run=clie
 # Declarative apply & inspect
 kubectl apply -f deploy.yaml
 kubectl get deployments
-kubectl get replicasets
+kubectl get replicasets                 # Short: rs
+kubectl get replicationcontrollers      # Short: rc (legacy)
 kubectl describe deployment web-app
+kubectl describe rs web-rs
 ```
 
 ### Scaling
 ```sh
 # Scale up or down manually
 kubectl scale deployment/web-app --replicas=5
+kubectl scale rs/web-rs --replicas=4
 
 # Autoscale based on CPU utilization (creates an HPA object)
 kubectl autoscale deployment/web-app --min=2 --max=10 --cpu-percent=75
@@ -159,4 +236,5 @@ kubectl rollout resume deployment/web-app
 ```sh
 kubectl delete -f deploy.yaml
 kubectl delete deployment web-app
+kubectl delete rs web-rs                # Also deletes its Pods (use --cascade=orphan to keep Pods)
 ```

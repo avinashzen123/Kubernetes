@@ -115,16 +115,26 @@ flowchart TB
 ## Architecture & System Components
 
 ### Client
-- **`kubectl`:** CLI tool (*kube control*) used to communicate with the cluster, configure Kubernetes, and manage applications.
+- **`kubectl`:** CLI tool (*kube control*) used to communicate with the cluster, configure Kubernetes, deploy and manage applications.
 
 ### Control Plane (Master)
-A set of control components/containers that manage the overall cluster:
+A set of control components/containers that manage the overall cluster (Group of node Grouped together). The master watches over nodes in the cluster and is responsible for actual orchestration of container on worker node.
 
 - **API Server (`kube-apiserver`):** The front door to the cluster. All communication (from `kubectl`, UIs, SDKs, and internal components) goes through this HTTPS REST API. It is the **only** component that talks directly to `etcd`.
 - **`etcd`:** Distributed key-value store using the **Raft** consensus protocol. Acts as the cluster's source of truth for configuration and state data.
 - **Scheduler (`kube-scheduler`):** Watches for unscheduled Pods and decides which Worker Node each Pod should run on based on available resources and constraints.
 - **Controller Manager (`kube-controller-manager`):** Runs the built-in controllers that watch cluster state via the API server and work to keep the actual state matching the desired state.
 - **Cloud Controller Manager *(optional)*:** Connects the cluster to a cloud provider's API (load balancers, cloud storage, node info).
+
+### Master vs Worker node
+- Master
+   * kube-apiserver
+   * etcd
+   * controller
+   * scheduler
+- Worker node 
+   * kubectl
+   * Container runtime.
 
 ### Worker Nodes
 A **Node** is a single server (VM or physical machine) in the Kubernetes cluster that runs application workloads. Each node runs:
