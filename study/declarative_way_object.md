@@ -146,3 +146,72 @@ spec:
 - **`spec.ports[].nodePort`:** *(Optional)* Specific port (`30000–32767`) opened on every Worker Node for `NodePort` / `LoadBalancer` Services.
 
 > **Tip:** You can combine multiple objects (like a `Deployment` and a `Service`) in one `config.yaml` file by separating them with `---` on its own line.
+
+---
+
+## Multi-Environment CI/CD (`dev` / `uat` / `prod`)
+
+Do **not** hardcode `metadata.namespace` inside shared Deployment/Service YAML files—if `namespace: dev` is inside the YAML and your pipeline runs `kubectl apply -f deploy.yaml -n prod`, `kubectl` rejects it with a namespace mismatch error.
+
+```mermaid
+flowchart TB
+    Base["Shared Base YAML (No hardcoded namespace)"]
+    Dev["Overlay: dev (namespace: dev, replicas: 1)"]
+    UAT["Overlay: uat (namespace: uat, replicas: 2)"]
+    Prod["Overlay: prod (namespace: prod, replicas: 5)"]
+
+    Base --> Dev
+    Base --> UAT
+    Base --> Prod
+```
+
+### 1. Omit `namespace` in YAML + Pass `-n` in CI/CD *(Simplest)*
+Leave `metadata.namespace` out of `deployment.yaml` and `service.yaml`, then pass `-n` from your pipeline:
+
+```sh
+kubectl apply -f k8s/ -n "$TARGET_ENV"   # dev | uat | prod
+```
+
+### 2. Kustomize Overlays *(Built into `kubectl` — Recommended Native Way)*
+Keep shared manifests in `base/` and per-environment overrides in `overlays/<env>/kustomization.yaml`:
+
+```text
+k8s/
+├── base/
+│   ├── deployment.yaml    # No namespace hardcoded
+│   └── service.yaml
+└── overlays/
+    ├── dev/kustomization.yaml
+    ├── uat/kustomization.yaml
+    └── prod/kustomization.yaml
+```
+
+Example `k8s/overlays/prod/kustomization.yaml`:
+```yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: prod
+resources:
+  - ../../base
+```
+
+Deploy from CI/CD with:
+```sh
+kubectl apply -k k8s/overlays/dev
+kubectl apply -k k8s/overlays/uat
+kubectl apply -k k8s/overlays/prod
+```
+
+### 3. Helm Charts *(Standard for Larger Projects)*
+Use `values-dev.yaml`, `values-uat.yaml`, and `values-prod.yaml` without hardcoding namespaces in templates:
+
+```sh
+helm upgrade --install my-app ./chart -n prod --create-namespace -f values-prod.yaml
+```
+
+### 4. Placeholder + `envsubst` *(Quick Script Option)*
+Use `namespace: ${TARGET_NS}` in a template manifest and substitute at deploy time:
+
+```sh
+TARGET_NS=uat envsubst < deployment.yaml | kubectl apply -f -
+```
